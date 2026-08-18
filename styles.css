@@ -1064,3 +1064,83 @@ select option {
 .resumo-item.hidden {
     display: none;
 }
+
+/* Toast de Sucesso */
+.toast-sucesso {
+    position: fixed;
+    top: 20%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background-color: #28a745;
+    color: white;
+    padding: 20px 30px;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    font-size: 1.2rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    z-index: 2000;
+    opacity: 1;
+    transition: opacity 0.3s ease;
+}
+
+.toast-sucesso i {
+    font-size: 1.5rem;
+}
+
+.toast-sucesso.hidden {
+    display: none;
+}
+
+/* Responsividade do Toast */
+@media (max-width: 768px) {
+    .toast-sucesso {
+        width: 90%;
+        max-width: 400px;
+        font-size: 1rem;
+        padding: 15px 20px;
+        text-align: center;
+    }
+}
+
+/* Melhorias de responsividade do modal para smartphones */
+@media (max-width: 480px) {
+    .modal-container {
+        width: calc(100% - 30px);
+        margin: 0 15px;
+        max-width: none;
+        border-radius: 12px;
+    }
+
+    .modal-header,
+    .modal-body,
+    .modal-footer {
+        padding: 15px;
+    }
+
+    .modal-header h3 {
+        font-size: 1.1rem;
+    }
+
+    .resumo-item {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+
+    .resumo-label {
+        font-size: 0.9rem;
+    }
+
+    .resumo-valor {
+        font-size: 0.9rem;
+    }
+
+    .btn-cancelar,
+    .btn-confirmar {
+        padding: 12px;
+        font-size: 0.95rem;
+        width: 100%;
+    }
+}

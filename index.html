@@ -27,13 +27,6 @@
                             <input type="text" id="nome" name="nome" required>
                         </div>
                         <div class="form-group">
-                            <label for="contato">Dados para contato (opcional)</label>
-                            <input type="text" id="contato" name="contato">
-                        </div>
-                    </div>
-
-                    <div class="form-row">
-                        <div class="form-group">
                             <label for="turma">Turma*</label>
                             <select id="turma" name="turma" required>
                                 <option value="">Selecione a turma</option>
@@ -65,36 +58,59 @@
                                 <option value="PROETI - Dança">PROETI - Dança</option>
                                 <option value="PROETI - Teatro">PROETI - Teatro</option>
                                 <option value="PROETI - Esporte">PROETI - Esporte</option>
-                                <option value="PRAP">PRAP</option>
+                                <option value="Outros">Outros</option>
                             </select>
                         </div>
-                        <div class="form-group">
-                            <label for="equipamentos">Espaços e Equipamentos*</label>
-                            <div class="checkbox-group" id="equipamentos-container">
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group full-width">
+                            <label>Local de uso do equipamento*</label>
+                            <div class="checkbox-group" id="locais-container">
                                 <div class="checkbox-item" data-value="Sala de Informática">
-                                    <input type="checkbox" id="equip-sala" name="equipamentos" value="Sala de Informática" class="espaco-checkbox">
-                                    <label for="equip-sala">Sala de Informática</label>
+                                    <input type="checkbox" id="local-sala" name="locais" value="Sala de Informática" class="local-checkbox">
+                                    <label for="local-sala">Sala de Informática</label>
                                 </div>
+                                <div class="checkbox-item" data-value="Anfiteatro">
+                                    <input type="checkbox" id="local-anfiteatro" name="locais" value="Anfiteatro" class="local-checkbox">
+                                    <label for="local-anfiteatro">Anfiteatro</label>
+                                </div>
+                                <div class="checkbox-item" data-value="Biblioteca">
+                                    <input type="checkbox" id="local-biblioteca" name="locais" value="Biblioteca" class="local-checkbox">
+                                    <label for="local-biblioteca">Biblioteca</label>
+                                </div>
+                                <div class="checkbox-item" data-value="Sala de Aula">
+                                    <input type="checkbox" id="local-sala-aula" name="locais" value="Sala de Aula" class="local-checkbox">
+                                    <label for="local-sala-aula">Sala de Aula</label>
+                                </div>
+                                <div class="checkbox-item" data-value="Quadra">
+                                    <input type="checkbox" id="local-quadra" name="locais" value="Quadra" class="local-checkbox">
+                                    <label for="local-quadra">Quadra</label>
+                                </div>
+                                <div class="checkbox-item" data-value="Pátio">
+                                    <input type="checkbox" id="local-patio" name="locais" value="Pátio" class="local-checkbox">
+                                    <label for="local-patio">Pátio</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group full-width">
+                            <label for="equipamentos">Espaços*</label>
+                            <div class="checkbox-group" id="equipamentos-container">
                                 <div class="checkbox-item" data-value="Lousa Informática">
                                     <input type="checkbox" id="equip-lousa-info" name="equipamentos" value="Lousa Informática" class="lousa-checkbox">
                                     <label for="equip-lousa-info">Lousa Informática</label>
                                 </div>
-                                <div class="checkbox-item" data-value="Anfiteatro">
-                        <input type="checkbox" id="equip-anfiteatro" name="equipamentos" value="Anfiteatro" class="espaco-checkbox">
-                        <label for="equip-anfiteatro">Anfiteatro</label>
-                    </div>
-                    <div class="checkbox-item" data-value="Lousa Anfiteatro">
-                        <input type="checkbox" id="equip-lousa-anf" name="equipamentos" value="Lousa Anfiteatro" class="lousa-checkbox">
-                        <label for="equip-lousa-anf">Lousa Anfiteatro</label>
-                    </div>
-                    <div class="checkbox-item" data-value="Biblioteca">
-                        <input type="checkbox" id="equip-biblioteca" name="equipamentos" value="Biblioteca" class="espaco-checkbox">
-                        <label for="equip-biblioteca">Biblioteca</label>
-                    </div>
-                    <div class="checkbox-item" data-value="Lousa Biblioteca">
-                        <input type="checkbox" id="equip-lousa-bib" name="equipamentos" value="Lousa Biblioteca" class="lousa-checkbox">
-                        <label for="equip-lousa-bib">Lousa Biblioteca</label>
-                    </div>
+                                <div class="checkbox-item" data-value="Lousa Anfiteatro">
+                                    <input type="checkbox" id="equip-lousa-anf" name="equipamentos" value="Lousa Anfiteatro" class="lousa-checkbox">
+                                    <label for="equip-lousa-anf">Lousa Anfiteatro</label>
+                                </div>
+                                <div class="checkbox-item" data-value="Lousa Biblioteca">
+                                    <input type="checkbox" id="equip-lousa-bib" name="equipamentos" value="Lousa Biblioteca" class="lousa-checkbox">
+                                    <label for="equip-lousa-bib">Lousa Biblioteca</label>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -193,6 +209,12 @@
         </footer>
     </div>
 
+    <!-- Toast de Sucesso -->
+    <div id="toast-sucesso" class="toast-sucesso hidden">
+        <i class="fas fa-check-circle"></i>
+        <span>Parabéns! Agendamento realizado! 😃</span>
+    </div>
+
     <!-- Modal de Confirmação -->
     <div id="modal-confirmacao" class="modal-overlay">
         <div class="modal-container">
@@ -218,8 +240,8 @@
                     </div>
                     
                     <div class="resumo-item">
-                        <span class="resumo-label">Contato:</span>
-                        <span class="resumo-valor" id="resumo-contato"></span>
+                        <span class="resumo-label">Local:</span>
+                        <span class="resumo-valor" id="resumo-local"></span>
                     </div>
                     
                     <div class="resumo-item">

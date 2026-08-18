@@ -389,46 +389,95 @@ function validarOrdemHorarios() {
 function setupCheckboxItems() {
     const checkboxItems = document.querySelectorAll('.checkbox-item');
     
-    // Mapeamento de dependências entre salas e lousas
-    const dependencias = {
+    // Mapeamento de dependências entre locais e lousas
+    const dependenciasLocalParaLousa = {
         'Sala de Informática': 'Lousa Informática',
         'Anfiteatro': 'Lousa Anfiteatro',
-        'Biblioteca': 'Lousa Biblioteca',
+        'Biblioteca': 'Lousa Biblioteca'
+    };
+    const dependenciasLousaParaLocal = {
         'Lousa Informática': 'Sala de Informática',
         'Lousa Anfiteatro': 'Anfiteatro',
         'Lousa Biblioteca': 'Biblioteca'
     };
+    const locaisComLousa = Object.keys(dependenciasLocalParaLousa);
     
     // Função para gerenciar estado de habilitação/desabilitação
     function gerenciarDependencias() {
-        const espacosSelecionados = Array.from(document.querySelectorAll('.espaco-checkbox:checked')).map(cb => cb.value);
+        const locaisSelecionados = Array.from(document.querySelectorAll('.local-checkbox:checked')).map(cb => cb.value);
         const lousasSelecionadas = Array.from(document.querySelectorAll('.lousa-checkbox:checked')).map(cb => cb.value);
         
-        // Resetar todos os estados primeiro
-        document.querySelectorAll('.espaco-checkbox, .lousa-checkbox').forEach(cb => {
+        // Resetar todos os estados primeiro (incluindo locais novos)
+        document.querySelectorAll('.local-checkbox, .lousa-checkbox').forEach(cb => {
             cb.disabled = false;
+            const item = cb.closest('.checkbox-item');
+            if (item) item.style.opacity = '';
         });
         
-        // Se há um espaço selecionado, desabilitar lousas incompatíveis
-        if (espacosSelecionados.length > 0) {
-            const espacoSelecionado = espacosSelecionados[0];
-            const lousaCompativel = dependencias[espacoSelecionado];
+        // Lógica de seleção única de locais: se há um local selecionado, desabilitar os demais
+        if (locaisSelecionados.length > 0) {
+            const localSelecionado = locaisSelecionados[0];
             
-            document.querySelectorAll('.lousa-checkbox').forEach(cb => {
-                if (cb.value !== lousaCompativel) {
+            document.querySelectorAll('.local-checkbox').forEach(cb => {
+                if (cb.value !== localSelecionado) {
                     cb.disabled = true;
+                    const item = cb.closest('.checkbox-item');
+                    if (item) item.style.opacity = '0.5';
                 }
             });
         }
         
-        // Se há uma lousa selecionada, desabilitar espaços incompatíveis
+        // Se há um local selecionado que tem lousa correspondente, desabilitar lousas incompatíveis
+        if (locaisSelecionados.length > 0) {
+            const localSelecionado = locaisSelecionados[0];
+            if (locaisComLousa.includes(localSelecionado)) {
+                const lousaCompativel = dependenciasLocalParaLousa[localSelecionado];
+                
+                document.querySelectorAll('.lousa-checkbox').forEach(cb => {
+                    if (cb.value !== lousaCompativel) {
+                        cb.disabled = true;
+                        const item = cb.closest('.checkbox-item');
+                        if (item) item.style.opacity = '0.5';
+                    }
+                });
+            } else {
+                // Local sem lousa (Sala de Aula, Quadra, Pátio): desabilitar todas as lousas
+                document.querySelectorAll('.lousa-checkbox').forEach(cb => {
+                    cb.disabled = true;
+                    const item = cb.closest('.checkbox-item');
+                    if (item) item.style.opacity = '0.5';
+                    if (cb.checked) {
+                        cb.checked = false;
+                        if (item) item.classList.remove('selected');
+                    }
+                });
+            }
+        }
+        
+        // Se há uma lousa selecionada, desabilitar locais incompatíveis
         if (lousasSelecionadas.length > 0) {
             const lousaSelecionada = lousasSelecionadas[0];
-            const espacoCompativel = dependencias[lousaSelecionada];
+            const localCompativel = dependenciasLousaParaLocal[lousaSelecionada];
             
-            document.querySelectorAll('.espaco-checkbox').forEach(cb => {
-                if (cb.value !== espacoCompativel) {
+            document.querySelectorAll('.local-checkbox').forEach(cb => {
+                if (cb.value !== localCompativel) {
                     cb.disabled = true;
+                    const item = cb.closest('.checkbox-item');
+                    if (item) item.style.opacity = '0.5';
+                    // Se o local incompatível estiver selecionado, desselecionar
+                    if (cb.checked) {
+                        cb.checked = false;
+                        if (item) item.classList.remove('selected');
+                    }
+                }
+            });
+            
+            // Também desabilitar as outras lousas (já é feito no change, mas manter por segurança)
+            document.querySelectorAll('.lousa-checkbox').forEach(cb => {
+                if (cb.value !== lousaSelecionada) {
+                    cb.disabled = true;
+                    const item = cb.closest('.checkbox-item');
+                    if (item) item.style.opacity = '0.5';
                 }
             });
         }
@@ -480,14 +529,14 @@ function setupCheckboxItems() {
                 });
             }
             
-            // Lógica para permitir apenas um espaço selecionado
-            if (checkbox.classList.contains('espaco-checkbox') && checkbox.checked) {
-                const outrosEspacos = document.querySelectorAll('.espaco-checkbox');
-                outrosEspacos.forEach(outroEspaco => {
-                    if (outroEspaco !== checkbox && outroEspaco.checked) {
-                        outroEspaco.checked = false;
-                        const outroEspacoItem = outroEspaco.closest('.checkbox-item');
-                        outroEspacoItem.classList.remove('selected');
+            // Lógica para permitir apenas um local selecionado (6 opções)
+            if (checkbox.classList.contains('local-checkbox') && checkbox.checked) {
+                const outrosLocais = document.querySelectorAll('.local-checkbox');
+                outrosLocais.forEach(outroLocal => {
+                    if (outroLocal !== checkbox && outroLocal.checked) {
+                        outroLocal.checked = false;
+                        const outroLocalItem = outroLocal.closest('.checkbox-item');
+                        outroLocalItem.classList.remove('selected');
                     }
                 });
             }
@@ -1101,8 +1150,8 @@ form.addEventListener('submit', async (e) => {
     const dados = capturarDadosFormulario();
 
     // Validações básicas antes de exibir o modal
-    if (dados.equipamentos.length === 0) {
-        alert("Selecione ao menos um equipamento.");
+    if (!dados.local) {
+        alert("Selecione um Local de uso do equipamento.");
         return;
     }
 
@@ -1757,19 +1806,30 @@ let dadosFormularioTemp = null;
 // Função para capturar dados do formulário
 function capturarDadosFormulario() {
     const equipamentosSelecionados = [];
+    const locaisSelecionados = [];
     
-    // Capturar equipamentos selecionados
-    const checkboxes = document.querySelectorAll('input[name="equipamentos"]:checked');
-    checkboxes.forEach(checkbox => {
+    // Capturar equipamentos (lousas) selecionados
+    const checkboxesEquip = document.querySelectorAll('input[name="equipamentos"]:checked');
+    checkboxesEquip.forEach(checkbox => {
         equipamentosSelecionados.push(checkbox.value);
     });
+    
+    // Capturar locais selecionados
+    const checkboxesLocal = document.querySelectorAll('input[name="locais"]:checked');
+    checkboxesLocal.forEach(checkbox => {
+        locaisSelecionados.push(checkbox.value);
+    });
+    
+    // Montar array final: locais + equipamentos (para manter compatibilidade com backend/conflitos)
+    const equipamentos = [...locaisSelecionados, ...equipamentosSelecionados];
     
     // Capturar dados do formulário diretamente dos elementos
     const dados = {
         nome: document.getElementById('nome').value || '',
         turma: document.getElementById('turma').value || '',
-        contato: document.getElementById('contato').value || '',
-        equipamentos: equipamentosSelecionados,
+        local: locaisSelecionados.length > 0 ? locaisSelecionados[0] : '',
+        contato: '',
+        equipamentos: equipamentos,
         data: document.getElementById('data').value || '',
         horaInicio: document.getElementById('hora-inicio').value || '',
         horaFim: document.getElementById('hora-fim').value || '',
@@ -1797,8 +1857,10 @@ function exibirModalConfirmacao(dados) {
     // Preencher os dados no modal
     document.getElementById('resumo-nome').textContent = dados.nome || 'Não informado';
     document.getElementById('resumo-turma').textContent = dados.turma || 'Não informado';
-    document.getElementById('resumo-contato').textContent = dados.contato && dados.contato.trim() !== '' ? dados.contato : '(nenhum)';
-    document.getElementById('resumo-equipamentos').textContent = dados.equipamentos.length > 0 ? dados.equipamentos.join(', ') : 'Nenhum equipamento selecionado';
+    document.getElementById('resumo-local').textContent = dados.local || 'Não informado';
+    // Exibir apenas as lousas em equipamentos (o local já é mostrado separadamente)
+    const apenasLousas = dados.equipamentos.filter(eq => MOVEIS.includes(eq));
+    document.getElementById('resumo-equipamentos').textContent = apenasLousas.length > 0 ? apenasLousas.join(', ') : '(nenhuma lousa selecionada)';
     document.getElementById('resumo-data').textContent = formatarDataExibicao(dados.data) || 'Não informado';
     document.getElementById('resumo-horario').textContent = dados.horaInicio && dados.horaFim ? 
         `${formatarHorarioExibicao(dados.horaInicio)} - ${formatarHorarioExibicao(dados.horaFim)}` : 'Não informado';
@@ -1824,6 +1886,18 @@ function fecharModal() {
     dadosFormularioTemp = null;
 }
 
+// Função para mostrar o toast de sucesso
+function mostrarToastSucesso() {
+    const toast = document.getElementById('toast-sucesso');
+    if (!toast) return;
+    
+    toast.classList.remove('hidden');
+    
+    setTimeout(() => {
+        toast.classList.add('hidden');
+    }, 1000);
+}
+
 // Função para processar o envio do formulário (código original)
 async function processarEnvioFormulario(dados) {
     try {
@@ -1831,23 +1905,19 @@ async function processarEnvioFormulario(dados) {
         btnConfirmar.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando...';
         btnConfirmar.disabled = true;
         
-        // Validações (código original do form.addEventListener)
-        if (dados.equipamentos.length === 0) {
-            throw new Error('Por favor, selecione pelo menos um equipamento.');
+        // Validação de local obrigatório
+        if (!dados.local) {
+            throw new Error('Por favor, selecione um Local de uso do equipamento.');
         }
 
-        if (dados.equipamentos.includes('Sala de Informática') && dados.mensagem.trim().length < 9) {
+        // Validação: Sala de Informática -> Conteúdo Didático obrigatório
+        if (dados.local === 'Sala de Informática' && dados.mensagem.trim().length < 9) {
             throw new Error('Para agendar a Sala de Informática, é necessário informar o conteúdo didático aplicado aos alunos (mínimo de 9 caracteres).');
         }
 
-        const lousasSelecionadas = dados.equipamentos.filter(eq => eq.includes('lousa'));
+        const lousasSelecionadas = dados.equipamentos.filter(eq => MOVEIS.includes(eq));
         if (lousasSelecionadas.length > 1) {
             throw new Error('Você pode selecionar apenas uma lousa por agendamento.');
-        }
-
-        const espacosSelecionados = dados.equipamentos.filter(eq => ['Sala de Informática', 'Anfiteatro', 'Biblioteca'].includes(eq));
-        if (espacosSelecionados.length > 1) {
-            throw new Error('Você pode selecionar apenas um espaço por agendamento.');
         }
 
         const dataAgendamento = parseDateBR(dados.data);
@@ -1859,7 +1929,7 @@ async function processarEnvioFormulario(dados) {
             throw new Error('Não é possível agendar para datas passadas.');
         }
 
-        if (dados.equipamentos.includes('Sala de Informática')) {
+        if (dados.local === 'Sala de Informática') {
             const hoje = new Date();
             hoje.setHours(0, 0, 0, 0);
 
@@ -1890,7 +1960,7 @@ async function processarEnvioFormulario(dados) {
         // Bloquear agendamento em feriados nacionais ou pontos facultativos
         const anoData = parseDateBR(dados.data).getFullYear();
         const feriados = await buscarFeriados(anoData);
-        const pontosFacultativos = gerarPontosFacultativos(feriados);
+        const pontosFacultativos = gerarPontosFacultativos(feriados, anoData);
         
         if (isHoliday(dados.data, feriados)) {
             throw new Error('Não é possível realizar agendamentos em feriados nacionais. Por favor, selecione outra data.');
@@ -1941,17 +2011,18 @@ async function processarEnvioFormulario(dados) {
         // Fechar modal
         fecharModal();
 
-        // Mostrar sucesso
-        alert('Agendamento realizado com sucesso!');
+        // Mostrar toast de sucesso (sem interação, some em ~1s)
+        mostrarToastSucesso();
 
         // Limpar formulário
         form.reset();
         
-        // Resetar visualmente as caixas de equipamentos e habilitar todas (evita duplicar listeners)
+        // Resetar visualmente as caixas de equipamentos e locais, habilitar todas (evita duplicar listeners)
         document.querySelectorAll('.checkbox-item').forEach(item => {
             item.classList.remove('selected');
             const cb = item.querySelector('input[type="checkbox"]');
             if (cb) cb.disabled = false;
+            item.style.opacity = '';
         });
 
         // Resetar o select de hora fim
