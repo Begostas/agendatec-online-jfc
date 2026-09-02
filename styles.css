@@ -108,6 +108,39 @@ section h2 {
     width: 100%;
 }
 
+/* ===== Layout específico: Locais (2 colunas fixas) ===== */
+.checkbox-group-locais {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+        "col1-row1 col2-row1"
+        "col1-row2 col2-row2"
+        "col1-row3 col2-row3";
+    gap: 15px;
+    margin-bottom: 10px;
+}
+.checkbox-group-locais .local-col1-row1 { grid-area: col1-row1; }
+.checkbox-group-locais .local-col1-row2 { grid-area: col1-row2; }
+.checkbox-group-locais .local-col1-row3 { grid-area: col1-row3; }
+.checkbox-group-locais .local-col2-row1 { grid-area: col2-row1; }
+.checkbox-group-locais .local-col2-row2 { grid-area: col2-row2; }
+.checkbox-group-locais .local-col2-row3 { grid-area: col2-row3; }
+
+/* ===== Layout específico: Equipamentos (1 coluna) ===== */
+.checkbox-group-equipamentos {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-areas:
+        "row1"
+        "row2"
+        "row3";
+    gap: 15px;
+    margin-bottom: 10px;
+}
+.checkbox-group-equipamentos .equip-row1 { grid-area: row1; }
+.checkbox-group-equipamentos .equip-row2 { grid-area: row2; }
+.checkbox-group-equipamentos .equip-row3 { grid-area: row3; }
+
 label {
     display: block;
     margin-bottom: 8px;
@@ -380,10 +413,21 @@ footer a:hover, header a:hover {
         flex-direction: column;
         gap: 15px;
     }
-    
+
     .form-group {
         width: 100%;
         margin-bottom: 15px;
+    }
+
+    /* ===== Mobile: força ordem vertical dos campos principais ===== */
+    /* Nome, Turma, Local, Equipamentos, ... (já é a ordem natural do HTML) */
+    /* Locais continuam com 2 colunas no mobile */
+    .checkbox-group-locais {
+        grid-template-columns: 1fr 1fr;
+    }
+    /* Equipamentos continuam com 1 coluna no mobile */
+    .checkbox-group-equipamentos {
+        grid-template-columns: 1fr;
     }
     
     input, select, textarea, button {
