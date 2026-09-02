@@ -388,106 +388,59 @@ function validarOrdemHorarios() {
 // Função para configurar caixas clicáveis de equipamentos
 function setupCheckboxItems() {
     const checkboxItems = document.querySelectorAll('.checkbox-item');
-    
-    // Mapeamento de dependências entre locais e lousas
-    const dependenciasLocalParaLousa = {
+
+    // Mapeamento: local -> lousa compatível (apenas para locais que possuem lousa própria)
+    const localParaLousaUnica = {
         'Sala de Informática': 'Lousa Informática',
         'Anfiteatro': 'Lousa Anfiteatro',
         'Biblioteca': 'Lousa Biblioteca'
     };
-    const dependenciasLousaParaLocal = {
-        'Lousa Informática': 'Sala de Informática',
-        'Lousa Anfiteatro': 'Anfiteatro',
-        'Lousa Biblioteca': 'Biblioteca'
-    };
-    const locaisComLousa = Object.keys(dependenciasLocalParaLousa);
-    
-    // Função para gerenciar estado de habilitação/desabilitação
-    function gerenciarDependencias() {
-        const locaisSelecionados = Array.from(document.querySelectorAll('.local-checkbox:checked')).map(cb => cb.value);
-        const lousasSelecionadas = Array.from(document.querySelectorAll('.lousa-checkbox:checked')).map(cb => cb.value);
-        
-        // Resetar todos os estados primeiro (incluindo locais novos)
-        document.querySelectorAll('.local-checkbox, .lousa-checkbox').forEach(cb => {
-            cb.disabled = false;
-            const item = cb.closest('.checkbox-item');
-            if (item) item.style.opacity = '';
-        });
-        
-        // Lógica de seleção única de locais: se há um local selecionado, desabilitar os demais
-        if (locaisSelecionados.length > 0) {
-            const localSelecionado = locaisSelecionados[0];
-            
-            document.querySelectorAll('.local-checkbox').forEach(cb => {
-                if (cb.value !== localSelecionado) {
-                    cb.disabled = true;
-                    const item = cb.closest('.checkbox-item');
-                    if (item) item.style.opacity = '0.5';
-                }
-            });
-        }
-        
-        // Se há um local selecionado que tem lousa correspondente, desabilitar lousas incompatíveis
-        if (locaisSelecionados.length > 0) {
-            const localSelecionado = locaisSelecionados[0];
-            if (locaisComLousa.includes(localSelecionado)) {
-                const lousaCompativel = dependenciasLocalParaLousa[localSelecionado];
-                
-                document.querySelectorAll('.lousa-checkbox').forEach(cb => {
-                    if (cb.value !== lousaCompativel) {
-                        cb.disabled = true;
-                        const item = cb.closest('.checkbox-item');
-                        if (item) item.style.opacity = '0.5';
-                    }
-                });
-            } else {
-                // Local sem lousa (Sala de Aula, Quadra, Pátio): desabilitar todas as lousas
-                document.querySelectorAll('.lousa-checkbox').forEach(cb => {
-                    cb.disabled = true;
-                    const item = cb.closest('.checkbox-item');
-                    if (item) item.style.opacity = '0.5';
-                    if (cb.checked) {
-                        cb.checked = false;
-                        if (item) item.classList.remove('selected');
-                    }
-                });
-            }
-        }
-        
-        // Se há uma lousa selecionada, desabilitar locais incompatíveis
-        if (lousasSelecionadas.length > 0) {
-            const lousaSelecionada = lousasSelecionadas[0];
-            const localCompativel = dependenciasLousaParaLocal[lousaSelecionada];
-            
-            document.querySelectorAll('.local-checkbox').forEach(cb => {
-                if (cb.value !== localCompativel) {
-                    cb.disabled = true;
-                    const item = cb.closest('.checkbox-item');
-                    if (item) item.style.opacity = '0.5';
-                    // Se o local incompatível estiver selecionado, desselecionar
-                    if (cb.checked) {
-                        cb.checked = false;
-                        if (item) item.classList.remove('selected');
-                    }
-                }
-            });
-            
-            // Também desabilitar as outras lousas (já é feito no change, mas manter por segurança)
-            document.querySelectorAll('.lousa-checkbox').forEach(cb => {
-                if (cb.value !== lousaSelecionada) {
-                    cb.disabled = true;
-                    const item = cb.closest('.checkbox-item');
-                    if (item) item.style.opacity = '0.5';
-                }
-            });
-        }
+    const locaisComLousaUnica = Object.keys(localParaLousaUnica);
+
+    // Função para obter o local atualmente selecionado (ou null)
+    function getLocalSelecionado() {
+        const cb = document.querySelector('.local-checkbox:checked');
+        return cb ? cb.value : null;
     }
-    
+
+    // Função para obter a lousa atualmente selecionada (ou null)
+    function getLousaSelecionada() {
+        const cb = document.querySelector('.lousa-checkbox:checked');
+        return cb ? cb.value : null;
+    }
+
+    // Função para recalcular a disponibilidade das lousas com base no local selecionado
+    function recalcularDisponibilidadeLousas() {
+        const localSelecionado = getLocalSelecionado();
+
+        document.querySelectorAll('.lousa-checkbox').forEach(cb => {
+            const item = cb.closest('.checkbox-item');
+            let habilitada = true;
+
+            if (localSelecionado && locaisComLousaUnica.includes(localSelecionado)) {
+                // Local com lousa única: só habilita a correspondente
+                habilitada = (cb.value === localParaLousaUnica[localSelecionado]);
+            }
+
+            if (!habilitada) {
+                // Se a lousa estiver selecionada e foi bloqueada, desselecionar
+                if (cb.checked) {
+                    cb.checked = false;
+                    if (item) item.classList.remove('selected');
+                }
+                cb.disabled = true;
+                if (item) item.style.opacity = '0.5';
+            } else {
+                cb.disabled = false;
+                if (item) item.style.opacity = '';
+            }
+        });
+    }
+
     checkboxItems.forEach(item => {
         const checkbox = item.querySelector('input[type="checkbox"]');
         const label = item.querySelector('label');
-        
-        // Função para atualizar estado visual
+
         function updateVisualState() {
             if (checkbox.checked) {
                 item.classList.add('selected');
@@ -495,62 +448,59 @@ function setupCheckboxItems() {
                 item.classList.remove('selected');
             }
         }
-        
-        // Evento de clique na caixa inteira
+
         item.addEventListener('click', function(e) {
-            // Prevenir clique se estiver desabilitado
-            if (checkbox.disabled) {
-                return;
-            }
-            
-            // Prevenir duplo clique se clicar diretamente no checkbox ou label
-            if (e.target === checkbox || e.target === label) {
-                return;
-            }
-            
+            if (checkbox.disabled) return;
+            if (e.target === checkbox || e.target === label) return;
+
             checkbox.checked = !checkbox.checked;
             checkbox.dispatchEvent(new Event('change'));
             updateVisualState();
         });
-        
-        // Evento de mudança no checkbox
+
         checkbox.addEventListener('change', function() {
             updateVisualState();
-            
-            // Lógica para permitir apenas uma lousa selecionada
-            if (checkbox.classList.contains('lousa-checkbox') && checkbox.checked) {
-                const outrasLousas = document.querySelectorAll('.lousa-checkbox');
-                outrasLousas.forEach(outraLousa => {
-                    if (outraLousa !== checkbox && outraLousa.checked) {
-                        outraLousa.checked = false;
-                        const outraLousaItem = outraLousa.closest('.checkbox-item');
-                        outraLousaItem.classList.remove('selected');
-                    }
-                });
+
+            // ============================================================
+            // SELEÇÃO ÚNICA DE LOCAL (comportamento radio)
+            // ============================================================
+            if (checkbox.classList.contains('local-checkbox')) {
+                if (checkbox.checked) {
+                    // Desselecionar todos os outros locais (não desabilitar)
+                    document.querySelectorAll('.local-checkbox').forEach(outro => {
+                        if (outro !== checkbox && outro.checked) {
+                            outro.checked = false;
+                            const outroItem = outro.closest('.checkbox-item');
+                            if (outroItem) outroItem.classList.remove('selected');
+                        }
+                    });
+                }
+                // Sempre que local muda, recalcular lousas
+                recalcularDisponibilidadeLousas();
             }
-            
-            // Lógica para permitir apenas um local selecionado (6 opções)
-            if (checkbox.classList.contains('local-checkbox') && checkbox.checked) {
-                const outrosLocais = document.querySelectorAll('.local-checkbox');
-                outrosLocais.forEach(outroLocal => {
-                    if (outroLocal !== checkbox && outroLocal.checked) {
-                        outroLocal.checked = false;
-                        const outroLocalItem = outroLocal.closest('.checkbox-item');
-                        outroLocalItem.classList.remove('selected');
-                    }
-                });
+
+            // ============================================================
+            // SELEÇÃO ÚNICA DE LOUSA (comportamento radio)
+            // ============================================================
+            if (checkbox.classList.contains('lousa-checkbox')) {
+                if (checkbox.checked) {
+                    // Desselecionar todas as outras lousas
+                    document.querySelectorAll('.lousa-checkbox').forEach(outra => {
+                        if (outra !== checkbox && outra.checked) {
+                            outra.checked = false;
+                            const outraItem = outra.closest('.checkbox-item');
+                            if (outraItem) outraItem.classList.remove('selected');
+                        }
+                    });
+                }
             }
-            
-            // Aplicar lógica de dependências
-            gerenciarDependencias();
         });
-        
-        // Estado inicial
+
         updateVisualState();
     });
-    
-    // Aplicar dependências no estado inicial
-    gerenciarDependencias();
+
+    // Estado inicial
+    recalcularDisponibilidadeLousas();
 }
 
 // Função para popular os horários
