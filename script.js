@@ -1012,18 +1012,37 @@ async function verificarConflito(data, horaInicio, horaFim, equipamentos, turma,
             return null;
         }
 
-        // Converter horários para minutos para comparação precisa
-        const inicioMinutos = horarioParaMinutos(horaInicio);
-        const fimMinutos = horarioParaMinutos(horaFim);
+        // Locais que podem ser utilizados simultaneamente por professores diferentes.
+        // Eles NÃO são recursos exclusivos e, portanto, não participam da
+        // verificação de conflito de equipamentos.
+        const LOCAIS_SEM_RESTRICAO = [
+            "Sala de Aula",
+            "Quadra",
+            "Pátio"
+        ];
+
+        // Garantir que equipamentos sempre seja tratado como array
+        const novosEquipamentos = Array.isArray(equipamentos) ? equipamentos : [];
+
+        // Somente recursos que realmente possuem restrição participam
+        // da comparação de equipamentos.
+        const novosRecursosRestritos = novosEquipamentos.filter(
+            eq => !LOCAIS_SEM_RESTRICAO.includes(eq)
+        );
 
         for (const ag of agendamentos) {
             // Converter horários do agendamento existente para minutos
             const agInicioMinutos = horarioParaMinutos(ag.horaInicio);
             const agFimMinutos = horarioParaMinutos(ag.horaFim);
 
+            // Converter horários do novo agendamento para minutos
+            const inicioMinutos = horarioParaMinutos(horaInicio);
+            const fimMinutos = horarioParaMinutos(horaFim);
+
             // Verificar sobreposição de horários
-            // Dois intervalos se sobrepõem se: início1 < fim2 E fim1 > início2
-            // Agendamentos consecutivos (fim1 = início2 ou início1 = fim2) NÃO são conflito
+            // Dois intervalos se sobrepõem se:
+            // início1 < fim2 E fim1 > início2
+            // Agendamentos consecutivos NÃO são conflito.
             const temSobreposicao = temSobreposicaoDeHorarios(
                 inicioMinutos,
                 fimMinutos,
@@ -1031,54 +1050,102 @@ async function verificarConflito(data, horaInicio, horaFim, equipamentos, turma,
                 agFimMinutos
             );
 
-            console.log(`Verificando: Novo(${horaInicio}-${horaFim} = ${inicioMinutos}-${fimMinutos}min) vs Existente(${ag.horaInicio}-${ag.horaFim} = ${agInicioMinutos}-${agFimMinutos}min)`);
-            console.log(`Sobreposição: ${temSobreposicao} (${inicioMinutos} < ${agFimMinutos} = ${inicioMinutos < agFimMinutos}) && (${fimMinutos} > ${agInicioMinutos} = ${fimMinutos > agInicioMinutos})`);
+            console.log(
+                `Verificando: Novo(${horaInicio}-${horaFim} = ${inicioMinutos}-${fimMinutos}min) ` +
+                `vs Existente(${ag.horaInicio}-${ag.horaFim} = ${agInicioMinutos}-${agFimMinutos}min)`
+            );
 
-            if (temSobreposicao) {
-                // Verificar conflito de equipamentos (mantido como está hoje)
-                const equipamentosConflito = ag.equipamentos.filter(eq => equipamentos.includes(eq));
-                if (equipamentosConflito.length > 0) {
-                    return `Conflito de equipamento: ${equipamentosConflito.join(', ')} já está(ão) agendado(s) das ${ag.horaInicio} às ${ag.horaFim} para "${ag.nome}".`;
+            console.log(
+                `Sobreposição: ${temSobreposicao} ` +
+                `(${inicioMinutos} < ${agFimMinutos} = ${inicioMinutos < agFimMinutos}) && ` +
+                `(${fimMinutos} > ${agInicioMinutos} = ${fimMinutos > agInicioMinutos})`
+            );
+
+            if (!temSobreposicao) {
+                continue;
+            }
+
+            // ============================================================
+            // CONFLITO DE EQUIPAMENTOS/RECURSOS
+            // ============================================================
+            // Sala de Aula, Quadra e Pátio são deliberadamente ignorados.
+            // Lousas e os espaços restritos continuam sendo comparados.
+            const equipamentosExistentes = Array.isArray(ag.equipamentos)
+                ? ag.equipamentos
+                : [];
+
+            const recursosRestritosExistentes = equipamentosExistentes.filter(
+                eq => !LOCAIS_SEM_RESTRICAO.includes(eq)
+            );
+
+            const equipamentosConflito = recursosRestritosExistentes.filter(
+                eq => novosRecursosRestritos.includes(eq)
+            );
+
+            if (equipamentosConflito.length > 0) {
+                return `Conflito de equipamento: ${equipamentosConflito.join(', ')} já está(ão) agendado(s) das ${ag.horaInicio} às ${ag.horaFim} para "${ag.nome}".`;
+            }
+
+            // ============================================================
+            // CONFLITO DE TURMA
+            // ============================================================
+            // A regra de turma continua sendo aplicada somente quando
+            // existem recursos RESTRITOS envolvidos.
+            //
+            // Isso é importante porque dois professores podem utilizar
+            // Sala de Aula, Quadra ou Pátio no mesmo horário sem que o
+            // local, sozinho, gere conflito.
+            if (ag.turma === turma) {
+                // Classificar somente recursos restritos entre FIXOS e MÓVEIS
+                const novos = novosRecursosRestritos;
+                const existentes = recursosRestritosExistentes;
+
+                const novoFixo = novos.find(e => FIXOS.includes(e));
+                const novoMovel = novos.find(e => MOVEIS.includes(e));
+                const existenteFixo = existentes.find(e => FIXOS.includes(e));
+                const existenteMovel = existentes.find(e => MOVEIS.includes(e));
+
+                // Se não há espaço fixo nem lousa móvel envolvida,
+                // o local sem restrição não deve bloquear o agendamento.
+                if (!novoFixo && !novoMovel && !existenteFixo && !existenteMovel) {
+                    continue;
                 }
 
-                // Verificar conflito de turma com novas regras FIXO/MÓVEL por família
-                if (ag.turma === turma) {
-                    // Classificar novos e existentes entre FIXOS e MÓVEIS
-                    const novos = Array.isArray(equipamentos) ? equipamentos : [];
-                    const existentes = Array.isArray(ag.equipamentos) ? ag.equipamentos : [];
+                // Regra 1: FIXO + FIXO
+                // Mesma turma, mesmo horário → BLOQUEAR
+                if (novoFixo && existenteFixo) {
+                    const existente = existenteFixo;
 
-                    const novoFixo = novos.find(e => FIXOS.includes(e));
-                    const novoMovel = novos.find(e => MOVEIS.includes(e));
-                    const existenteFixo = existentes.find(e => FIXOS.includes(e));
-                    const existenteMovel = existentes.find(e => MOVEIS.includes(e));
+                    return `🚫 Ops! A turma "${turma}" já reservou um espaço fixo neste horário (${existente}).\nEspaços como Sala de Informática, Biblioteca e Anfiteatro só podem ser usados um por vez.`;
+                }
 
-                    // Regra 1: FIXO + FIXO (mesmo dia/horário/turma) → BLOQUEAR
-                    if (novoFixo && existenteFixo) {
-                        const existente = existenteFixo;
-                        return `🚫 Ops! A turma "${turma}" já reservou um espaço fixo neste horário (${existente}).\nEspaços como Sala de Informática, Biblioteca e Anfiteatro só podem ser usados um por vez.`;
-                    }
+                // Regra 2: MÓVEL + MÓVEL
+                // Mesma turma, mesmo horário → BLOQUEAR
+                if (novoMovel && existenteMovel) {
+                    const existente = existenteMovel;
 
-                    // Regra 2: MÓVEL + MÓVEL (mesmo dia/horário/turma) → BLOQUEAR
-                    if (novoMovel && existenteMovel) {
-                        const existente = existenteMovel;
-                        return `🚫 Atenção! A turma "${turma}" já reservou um equipamento móvel neste horário (${existente}).\nSomente uma lousa pode ser utilizada por vez.`;
-                    }
+                    return `🚫 Atenção! A turma "${turma}" já reservou um equipamento móvel neste horário (${existente}).\nSomente uma lousa pode ser utilizada por vez.`;
+                }
 
-                    // Regra 3: FIXO + MÓVEL (mesmo dia/horário/turma)
-                    if ((novoFixo && existenteMovel) || (novoMovel && existenteFixo)) {
-                        const fixo = novoFixo || existenteFixo;
-                        const movel = novoMovel || existenteMovel;
+                // Regra 3: FIXO + MÓVEL
+                if ((novoFixo && existenteMovel) || (novoMovel && existenteFixo)) {
+                    const fixo = novoFixo || existenteFixo;
+                    const movel = novoMovel || existenteMovel;
 
-                        // Se são da mesma família → PERMITIR (sem conflito)
-                        if (fixo && movel && FAMILIA[fixo] === movel) {
-                            // permitido: continuar verificando outros agendamentos
-                        } else {
-                            const novo = novoFixo ? novoFixo : novoMovel;
-                            const existente = novoFixo ? existenteMovel : existenteFixo;
-                            return `⚠️ Atenção! Para esta turma o uso combinado só é permitido quando espaço e equipamento são da mesma família.\nVocê tentou usar "${novo}" junto com "${existente}".\nExemplo permitido: "${FAMILIA[fixo]}" com "${fixo}".`;
-                        }
+                    // Mesma família → PERMITIR
+                    if (fixo && movel && FAMILIA[fixo] === movel) {
+                        // Permitido: continuar verificando outros agendamentos.
                     } else {
-                        // Qualquer outra combinação de mesma turma e horário mantém regra atual: bloquear
+                        const novo = novoFixo ? novoFixo : novoMovel;
+                        const existente = novoFixo ? existenteMovel : existenteFixo;
+
+                        return `⚠️ Atenção! Para esta turma o uso combinado só é permitido quando espaço e equipamento são da mesma família.\nVocê tentou usar "${novo}" junto com "${existente}".\nExemplo permitido: "${FAMILIA[fixo]}" com "${fixo}".`;
+                    }
+                } else {
+                    // Não há combinação FIXO/MÓVEL relevante.
+                    // Se chegamos aqui, preservamos a regra geral anterior
+                    // apenas para recursos que realmente são restritos.
+                    if (novoFixo || novoMovel || existenteFixo || existenteMovel) {
                         return `Conflito de turma: A turma "${turma}" já tem agendamento das ${ag.horaInicio} às ${ag.horaFim} para "${ag.nome}".`;
                     }
                 }
@@ -1086,6 +1153,7 @@ async function verificarConflito(data, horaInicio, horaFim, equipamentos, turma,
         }
 
         return null;
+
     } catch (error) {
         console.error("Erro inesperado ao verificar conflitos:", error);
         return "Erro inesperado ao verificar conflitos. Tente novamente.";
