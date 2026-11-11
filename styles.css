@@ -115,16 +115,19 @@ section h2 {
     grid-template-areas:
         "col1-row1 col2-row1"
         "col1-row2 col2-row2"
-        "col1-row3 col2-row3";
+        "col1-row3 col2-row3"
+        "col1-row4 col2-row4";
     gap: 15px;
     margin-bottom: 10px;
 }
 .checkbox-group-locais .local-col1-row1 { grid-area: col1-row1; }
 .checkbox-group-locais .local-col1-row2 { grid-area: col1-row2; }
 .checkbox-group-locais .local-col1-row3 { grid-area: col1-row3; }
+.checkbox-group-locais .local-col1-row4 { grid-area: col1-row4; }
 .checkbox-group-locais .local-col2-row1 { grid-area: col2-row1; }
 .checkbox-group-locais .local-col2-row2 { grid-area: col2-row2; }
 .checkbox-group-locais .local-col2-row3 { grid-area: col2-row3; }
+.checkbox-group-locais .local-col2-row4 { grid-area: col2-row4; }
 
 /* ===== Layout específico: Equipamentos (1 coluna) ===== */
 .checkbox-group-equipamentos {
