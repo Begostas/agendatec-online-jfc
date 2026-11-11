@@ -788,27 +788,40 @@ async function criarTabelaSemanal(agendamentos, semanaIndex = 0) {
         }
     });
 
-    // Organizar agendamentos por data e horário (expandindo por todo o período)
+    // Agrupar agendamentos consecutivos (exclusivamente visual)
+    const blocos = agruparAgendamentosConsecutivos(agendamentos);
+
+    // Organizar blocos por data e horário (expandindo por todo o período)
     const agendamentosPorDiaHora = {};
-    agendamentos.forEach(ag => {
-        const data = ag.data;
-        const horaInicio = ag.horaInicio.substring(0, 5);
-        const horaFim = ag.horaFim.substring(0, 5);
-        
+    blocos.forEach(bloco => {
+        const data = bloco.data;
+        const horaInicio = bloco.horaInicio.substring(0, 5);
+        const horaFim = bloco.horaFim.substring(0, 5);
+
         // Converter horários para minutos para facilitar comparação
         const [hIni, mIni] = horaInicio.split(':').map(Number);
         const [hFim, mFim] = horaFim.split(':').map(Number);
         const inicioMinutos = hIni * 60 + mIni;
         const fimMinutos = hFim * 60 + mFim;
-        
+
+        // Identificar a primeira e a última célula visual ocupadas pelo bloco
+        const celulasDoBloco = horarios.filter(horario => {
+            const [h, m] = horario.split(':').map(Number);
+            return estaNoPeriodoVisual(h * 60 + m, inicioMinutos, fimMinutos);
+        });
+
+        bloco.primeiraCelula = celulasDoBloco.length > 0 ? celulasDoBloco[0] : horaInicio;
+        bloco.ultimaCelula = celulasDoBloco.length > 0 ? celulasDoBloco[celulasDoBloco.length - 1] : horaFim;
+        bloco.intervaloTexto = formatarIntervaloHorario(bloco.horaInicio, bloco.horaFim);
+
         // Preencher todas as células do período agendado
         horarios.forEach(horario => {
             const [h, m] = horario.split(':').map(Number);
             const horarioMinutos = h * 60 + m;
-            
+
             const compartilhaCelulaFinalMesmoRecurso =
                 horario === horaFim &&
-                existeNovoInicioMesmoRecursoNaCelula(ag, agendamentos, data, horaFim);
+                existeNovoInicioMesmoRecursoNaCelula(bloco, blocos, data, horaFim);
 
             if (
                 estaNoPeriodoVisual(horarioMinutos, inicioMinutos, fimMinutos) &&
@@ -820,7 +833,7 @@ async function criarTabelaSemanal(agendamentos, semanaIndex = 0) {
                 if (!agendamentosPorDiaHora[data][horario]) {
                     agendamentosPorDiaHora[data][horario] = [];
                 }
-                agendamentosPorDiaHora[data][horario].push(ag);
+                agendamentosPorDiaHora[data][horario].push(bloco);
             }
         });
     });
@@ -856,22 +869,22 @@ async function criarTabelaSemanal(agendamentos, semanaIndex = 0) {
             }
             
             if (agendamentosPorDiaHora[data] && agendamentosPorDiaHora[data][horario]) {
-                agendamentosPorDiaHora[data][horario].forEach(ag => {
-                    const ehInicioDaCelula = ag.horaInicio.substring(0, 5) === horario;
-                    const ehTerminoDaCelula = ag.horaFim.substring(0, 5) === horario;
+                agendamentosPorDiaHora[data][horario].forEach(bloco => {
+                    const ehInicioDaCelula = bloco.primeiraCelula === horario;
+                    const ehTerminoDaCelula = bloco.ultimaCelula === horario;
                     const agendamentoDiv = document.createElement('div');
                     agendamentoDiv.className = 'agendamento-item agendamento-box';
 
-                    aplicarClassesVisuaisAgendamento(agendamentoDiv, ag.equipamentos);
+                    aplicarClassesVisuaisAgendamento(agendamentoDiv, bloco.equipamentos);
                     
                     // Adicionar tooltip com mensagem se existir
-                    if (ag.mensagem && ag.mensagem.trim() !== '') {
-                        agendamentoDiv.setAttribute('data-mensagem', ag.mensagem);
-                        setupTooltip(agendamentoDiv, ag.mensagem);
+                    if (bloco.mensagem && bloco.mensagem.trim() !== '') {
+                        agendamentoDiv.setAttribute('data-mensagem', bloco.mensagem);
+                        setupTooltip(agendamentoDiv, bloco.mensagem);
                         
                         // Permitir clique para abrir primeiro link se houver
                         const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+)/g;
-                        const match = ag.mensagem.match(urlRegex);
+                        const match = bloco.mensagem.match(urlRegex);
                         if (match) {
                             let firstUrl = match[0];
                             if (!firstUrl.startsWith('http')) {
@@ -890,14 +903,15 @@ async function criarTabelaSemanal(agendamentos, semanaIndex = 0) {
 
                     const nomeDiv = document.createElement('div');
                     nomeDiv.className = 'agendamento-nome';
-                    nomeDiv.textContent = `${ag.nome} - ${ag.turma}`;
+                    nomeDiv.textContent = `${bloco.nome} - ${bloco.turma}`;
                     
                     const equipamentoDiv = document.createElement('div');
                     equipamentoDiv.className = 'agendamento-equipamento';
                     equipamentoDiv.textContent = formatarTextoVisualAgendamento(
-                        ag.equipamentos,
+                        bloco.equipamentos,
                         ehInicioDaCelula,
-                        ehTerminoDaCelula
+                        ehTerminoDaCelula,
+                        bloco.intervaloTexto
                     );
 
                     agendamentoDiv.appendChild(nomeDiv);
@@ -949,18 +963,71 @@ function aplicarClassesVisuaisAgendamento(elemento, equipamentos) {
     }
 }
 
-function formatarTextoVisualAgendamento(equipamentos, ehInicioDaCelula, ehTerminoDaCelula) {
+function formatarIntervaloHorario(horaInicio, horaFim) {
+    const inicio = (horaInicio || '').substring(0, 5).replace(':', 'h');
+    const fim = (horaFim || '').substring(0, 5).replace(':', 'h');
+    return `${inicio} - ${fim}`;
+}
+
+function formatarTextoVisualAgendamento(equipamentos, ehInicioDaCelula, ehTerminoDaCelula, intervaloTexto) {
     const textoBase = Array.isArray(equipamentos) ? equipamentos.join(', ') : '';
 
-    if (ehInicioDaCelula) {
-        return `${textoBase} - Início`;
-    }
-
-    if (ehTerminoDaCelula) {
-        return `${textoBase} - Término`;
+    if ((ehInicioDaCelula || ehTerminoDaCelula) && intervaloTexto) {
+        return `${textoBase} - ${intervaloTexto}`;
     }
 
     return textoBase;
+}
+
+// Agrupa agendamentos consecutivos para exibição visual na tabela.
+// O agrupamento é exclusivamente visual e ocorre apenas quando:
+// - pertencem ao mesmo professor e à mesma data;
+// - o horário final de um é exatamente igual ao horário inicial do próximo.
+function agruparAgendamentosConsecutivos(agendamentos) {
+    const blocos = [];
+    const porProfessorEData = {};
+
+    agendamentos.forEach(ag => {
+        const chave = `${ag.data}||${ag.nome}`;
+        if (!porProfessorEData[chave]) {
+            porProfessorEData[chave] = [];
+        }
+        porProfessorEData[chave].push(ag);
+    });
+
+    Object.values(porProfessorEData).forEach(lista => {
+        lista.sort((a, b) => horarioParaMinutos(a.horaInicio) - horarioParaMinutos(b.horaInicio));
+
+        let blocoAtual = null;
+
+        lista.forEach(ag => {
+            if (
+                blocoAtual &&
+                horarioParaMinutos(blocoAtual.horaFim) === horarioParaMinutos(ag.horaInicio)
+            ) {
+                blocoAtual.horaFim = ag.horaFim;
+                blocoAtual.agendamentos.push(ag);
+                if (!blocoAtual.mensagem && ag.mensagem) {
+                    blocoAtual.mensagem = ag.mensagem;
+                }
+                return;
+            }
+
+            blocoAtual = {
+                data: ag.data,
+                nome: ag.nome,
+                turma: ag.turma,
+                equipamentos: ag.equipamentos,
+                horaInicio: ag.horaInicio,
+                horaFim: ag.horaFim,
+                mensagem: ag.mensagem || '',
+                agendamentos: [ag]
+            };
+            blocos.push(blocoAtual);
+        });
+    });
+
+    return blocos;
 }
 
 function existeNovoInicioMesmoRecursoNaCelula(agendamentoAtual, agendamentos, data, horarioCompartilhado) {
@@ -1095,7 +1162,11 @@ async function verificarConflito(data, horaInicio, horaFim, equipamentos, turma,
             // Isso é importante porque dois professores podem utilizar
             // Sala de Aula, Quadra ou Pátio no mesmo horário sem que o
             // local, sozinho, gere conflito.
-            if (ag.turma === turma) {
+            //
+            // Exceção: a turma "Outros" não gera conflito com ela mesma.
+            // As verificações de conflito de equipamentos/recursos
+            // continuam valendo integralmente.
+            if (ag.turma === turma && turma !== 'Outros') {
                 // Classificar somente recursos restritos entre FIXOS e MÓVEIS
                 const novos = novosRecursosRestritos;
                 const existentes = recursosRestritosExistentes;
