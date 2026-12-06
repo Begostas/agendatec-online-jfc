@@ -937,9 +937,9 @@ function horarioParaMinutos(horario) {
     return horas * 60 + minutos;
 }
 
-// A grade visual inclui a célula do horário final para exibir o bloco completo.
+// A grade visual cobre o intervalo [início, fim), sem invadir a célula inicial do próximo agendamento.
 function estaNoPeriodoVisual(horarioMinutos, inicioMinutos, fimMinutos) {
-    return horarioMinutos >= inicioMinutos && horarioMinutos <= fimMinutos;
+    return horarioMinutos >= inicioMinutos && horarioMinutos < fimMinutos;
 }
 
 function aplicarClassesVisuaisAgendamento(elemento, equipamentos) {
@@ -979,55 +979,20 @@ function formatarTextoVisualAgendamento(equipamentos, ehInicioDaCelula, ehTermin
     return textoBase;
 }
 
-// Agrupa agendamentos consecutivos para exibição visual na tabela.
-// O agrupamento é exclusivamente visual e ocorre apenas quando:
-// - pertencem ao mesmo professor e à mesma data;
-// - o horário final de um é exatamente igual ao horário inicial do próximo.
+// Cada agendamento é renderizado como um bloco visual independente.
+// Não agrupamos mais agendamentos consecutivos do mesmo professor, garantindo
+// que cada registro tenha seu próprio início e término visíveis na tabela.
 function agruparAgendamentosConsecutivos(agendamentos) {
-    const blocos = [];
-    const porProfessorEData = {};
-
-    agendamentos.forEach(ag => {
-        const chave = `${ag.data}||${ag.nome}`;
-        if (!porProfessorEData[chave]) {
-            porProfessorEData[chave] = [];
-        }
-        porProfessorEData[chave].push(ag);
-    });
-
-    Object.values(porProfessorEData).forEach(lista => {
-        lista.sort((a, b) => horarioParaMinutos(a.horaInicio) - horarioParaMinutos(b.horaInicio));
-
-        let blocoAtual = null;
-
-        lista.forEach(ag => {
-            if (
-                blocoAtual &&
-                horarioParaMinutos(blocoAtual.horaFim) === horarioParaMinutos(ag.horaInicio)
-            ) {
-                blocoAtual.horaFim = ag.horaFim;
-                blocoAtual.agendamentos.push(ag);
-                if (!blocoAtual.mensagem && ag.mensagem) {
-                    blocoAtual.mensagem = ag.mensagem;
-                }
-                return;
-            }
-
-            blocoAtual = {
-                data: ag.data,
-                nome: ag.nome,
-                turma: ag.turma,
-                equipamentos: ag.equipamentos,
-                horaInicio: ag.horaInicio,
-                horaFim: ag.horaFim,
-                mensagem: ag.mensagem || '',
-                agendamentos: [ag]
-            };
-            blocos.push(blocoAtual);
-        });
-    });
-
-    return blocos;
+    return agendamentos.map(ag => ({
+        data: ag.data,
+        nome: ag.nome,
+        turma: ag.turma,
+        equipamentos: ag.equipamentos,
+        horaInicio: ag.horaInicio,
+        horaFim: ag.horaFim,
+        mensagem: ag.mensagem || '',
+        agendamentos: [ag]
+    }));
 }
 
 function existeNovoInicioMesmoRecursoNaCelula(agendamentoAtual, agendamentos, data, horarioCompartilhado) {

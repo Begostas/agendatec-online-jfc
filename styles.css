@@ -748,6 +748,8 @@ select option {
     border-radius: 6px;
     margin: 4px 0;
     background: #e6e6e6;
+    /* Delimita cada agendamento como bloco visual independente */
+    border: 1px solid rgba(0, 0, 0, 0.35);
 }
 
 .agendamento-info {
